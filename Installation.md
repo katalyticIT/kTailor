@@ -2,9 +2,9 @@
 # kTailor - Installation
 
 kTailor may be installed
-+ from source, building from a docker file
-* using a helm chart or
-* using yaml files,
++ [from source](#installing-from-source), building from a docker file
+* using a [helm chart](#installation-via-helm-chart) or
+* using [yaml files](#installation-from-yaml-files),
 where the latter two are pulling a ready-to-go docker image.
 
 
