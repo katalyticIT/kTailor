@@ -1,28 +1,34 @@
-##
-## 2 phase docker build
-##
-
 #== make image for compiling configurable
 ARG BUILDER_IMG=golang
 ARG BUILDER_TAG=1.27.4-trixie
 
 #== 1. compile in builder image ====
-FROM $BUILDER_IMG:$BUILDER_TAG  AS builder
+FROM ${BUILDER_IMG}:${BUILDER_TAG} AS builder
 WORKDIR /app
 
-#== copy go files
-COPY go.mod go.sum  .
-COPY cmd/           ./cmd/
-COPY internal/      ./internal/
+#== Docker-Layer-Caching: dependencies first
+COPY go.mod go.sum ./
+RUN go mod download
 
-#== prepare & compile
-RUN go mod tidy     # use 'RUN go get -u golang.org/x/...  &&  go mod tidy' to update central packages
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o ktailor ./cmd/ktailor
+#== copy src & compile
+COPY cmd/      ./cmd/
+COPY internal/ ./internal/
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o ktailor ./cmd/ktailor
 
 #== 2. build runtime image & copy compiled binary into ====
 FROM scratch
 WORKDIR /
-COPY --from=builder /app/ktailor /ktailor
+
+#== copy CA certificates from Builder
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+
+#== copy binary
+COPY --from=builder --chown=65532:65532 /app/ktailor /ktailor
+
+#== set Non-Root User
+USER 65532:65532
+
 EXPOSE 8443
 ENTRYPOINT ["/ktailor"]
+
 
